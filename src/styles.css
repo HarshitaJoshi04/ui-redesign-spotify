@@ -1,0 +1,993 @@
+/* ==========================================================================
+   Now Playing Redesign — plain CSS, no framework.
+   Sections: base · page shell · phone frame · BEFORE player · AFTER player
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: linear-gradient(160deg, #f3eefe 0%, #fde8e4 100%);
+  --accent: #8b5cf6;
+  --accent-2: #ec4899;
+  --grad: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+  --text: #14101f;
+  --muted: #5b5570;
+  --glass: rgba(20, 16, 31, 0.05);
+  --glass-border: rgba(20, 16, 31, 0.1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  background-attachment: fixed;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Visible keyboard focus everywhere. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+kbd {
+  font: inherit;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(17, 17, 17, 0.05);
+  border: 1px solid rgba(17, 17, 17, 0.12);
+  margin: 0 1px;
+}
+
+/* ---------- Shared button base ---------- */
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s, background-color 0.2s, opacity 0.2s;
+}
+
+.pp-icon {
+  display: grid;
+  place-items: center;
+}
+
+.glass-btn {
+  width: 40px;
+  height: 40px;
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  color: #111;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.glass-btn[aria-pressed='true'] {
+  background: rgba(17, 17, 17, 0.09);
+}
+
+/* Solid dark variant (top-left play button). */
+.glass-btn.is-solid {
+  background: #111;
+  color: #fff;
+  border-color: transparent;
+}
+
+/* ==========================================================================
+   Page shell
+   ========================================================================== */
+
+.app {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(20px, 4vh, 36px) 16px 20px;
+}
+
+/* Background glows. Cool for "Current", warm (matches the concept's art)
+   for the redesign; they cross-fade when switching. */
+.bg-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.glow {
+  position: absolute;
+  inset: 0;
+  transition: opacity 900ms var(--ease);
+}
+
+.glow-cool {
+  background: radial-gradient(60% 50% at 50% 0%, rgba(139, 92, 246, 0.14), transparent 70%),
+    radial-gradient(40% 40% at 85% 92%, rgba(236, 72, 153, 0.1), transparent 70%);
+}
+
+.glow-warm {
+  background: radial-gradient(60% 50% at 30% 0%, rgba(236, 72, 153, 0.12), transparent 70%),
+    radial-gradient(50% 45% at 75% 8%, rgba(139, 92, 246, 0.1), transparent 70%),
+    radial-gradient(45% 45% at 92% 96%, rgba(255, 150, 120, 0.1), transparent 70%);
+}
+
+.app[data-view='current'] .glow-warm,
+.app[data-view='concept'] .glow-cool {
+  opacity: 0;
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.top h1 {
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+}
+
+.hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: rgba(17, 17, 17, 0.42);
+}
+
+/* Segmented toggle with a sliding pill (Framer Motion layoutId). */
+.seg {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(17, 17, 17, 0.04);
+  border: 1px solid rgba(17, 17, 17, 0.08);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.seg-btn {
+  position: relative;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+
+.seg-btn:hover {
+  color: #14101f;
+}
+
+.seg-btn[aria-pressed='true'] {
+  color: #14101f;
+}
+
+.seg-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(17, 17, 17, 0.14);
+}
+
+.seg-label {
+  position: relative;
+  z-index: 1;
+}
+
+.notice {
+  margin-top: 16px;
+  max-width: 520px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  font-size: 13px;
+  color: #b42318;
+  text-align: center;
+}
+
+.stage {
+  width: 100%;
+  margin-top: 26px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 64px;
+}
+
+.showcase {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: rgba(17, 17, 17, 0.04);
+  border: 1px solid rgba(17, 17, 17, 0.08);
+}
+
+.chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9a9aa2;
+}
+
+.chip--after i {
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.chip small {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: rgba(17, 17, 17, 0.45);
+}
+
+.foot {
+  margin-top: auto;
+  padding-top: 28px;
+  font-size: 12px;
+  color: #5b5570;
+  text-align: center;
+}
+
+/* ==========================================================================
+   Phone frame
+   ========================================================================== */
+
+.phone {
+  position: relative;
+  width: min(430px, calc(100vw - 28px));
+  height: clamp(720px, calc(100dvh - 140px), 900px);
+  border-radius: 50px;
+  background: #1a1033;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: 0 0 0 1px rgba(26, 16, 51, 0.15), 0 0 0 9px #1a1033, 0 0 0 10px rgba(26, 16, 51, 0.25),
+    0 40px 80px -30px rgba(26, 16, 51, 0.45);
+}
+
+/* Decorative island */
+.phone::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: 104px;
+  height: 28px;
+  margin-left: -52px;
+  border-radius: 999px;
+  background: #1a1033;
+  z-index: 20;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   BEFORE — current layout
+   ========================================================================== */
+
+.cp {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 56px 22px 22px;
+  background: linear-gradient(180deg, #eef3f8 0%, #f6f8fa 42%, #ffffff 82%);
+}
+
+.cp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cp-head-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.cp-head-title span {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cp-head-title strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cp-ghost {
+  width: 40px;
+  height: 40px;
+  color: rgba(17, 17, 17, 0.65);
+}
+
+/* Artwork area fills the leftover height; the art is the largest square that fits. */
+.cp-art-wrap {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+.cp-art {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: repeating-linear-gradient(105deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 9px),
+    linear-gradient(165deg, #12303f 0%, #0b1a26 60%, #08121b 100%);
+  box-shadow: 0 18px 40px rgba(17, 17, 17, 0.18);
+}
+
+.lantern {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe2a8, #f2994a 55%, #c8501f);
+  box-shadow: 0 0 30px 8px rgba(242, 153, 74, 0.45);
+}
+
+.l1 {
+  width: 20%;
+  height: 20%;
+  left: 18%;
+  top: 22%;
+}
+
+.l2 {
+  width: 28%;
+  height: 28%;
+  left: 52%;
+  top: 34%;
+  background: radial-gradient(circle at 35% 30%, #ffd0c0, #e06c75 55%, #a02f4a);
+  box-shadow: 0 0 34px 10px rgba(224, 108, 117, 0.4);
+}
+
+.l3 {
+  width: 12%;
+  height: 12%;
+  left: 72%;
+  top: 10%;
+}
+
+.cp-art-text {
+  position: absolute;
+  left: 7%;
+  bottom: 6%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.cp-art-text b {
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  color: #fff;
+}
+
+.cp-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cp-meta h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.cp-meta p {
+  margin-top: 2px;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.cp-heart.is-on {
+  color: #14101f;
+}
+
+.cp-bar {
+  position: relative;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  border-radius: 6px;
+}
+
+.cp-bar-track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(17, 17, 17, 0.12);
+}
+
+.cp-bar-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  background: #111;
+}
+
+.cp-bar-dot {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: #111;
+  box-shadow: 0 1px 4px rgba(17, 17, 17, 0.25);
+}
+
+.cp-times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cp-side {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  color: rgba(17, 17, 17, 0.55);
+}
+
+.cp-side[aria-pressed='true'] {
+  color: #14101f;
+}
+
+/* Little "on" dot under active shuffle / repeat */
+.cp-side[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #14101f;
+}
+
+.cp-skip {
+  width: 48px;
+  height: 48px;
+  color: #111;
+}
+
+.cp-play {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: #111;
+  color: #fff;
+  box-shadow: 0 10px 24px rgba(17, 17, 17, 0.25);
+}
+
+.cp-foot {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 4px;
+  color: var(--muted);
+}
+
+/* ==========================================================================
+   AFTER — redesigned player
+   ========================================================================== */
+
+.np {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 56px 26px 24px;
+  background: #ffffff;
+}
+
+/* Everything except the glow sits above it. */
+.np > *:not(.np-glow) {
+  position: relative;
+  z-index: 1;
+}
+
+.np-glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 70%;
+  pointer-events: none;
+  transform-origin: top center;
+  opacity: 0.8;
+  /* Soft peach at the very top fading to the white page by ~70% down. */
+  background: radial-gradient(80% 60% at 50% 0%, rgba(255, 106, 26, 0.14), transparent 70%),
+    linear-gradient(to bottom, rgba(255, 236, 227, 0.9) 0%, rgba(255, 244, 238, 0.5) 32%, rgba(255, 255, 255, 0) 100%);
+  will-change: opacity, transform;
+}
+
+.np-top {
+  display: flex;
+  gap: 10px;
+}
+
+/* Lyrics toggle: solid dark chip so the "L" reads clearly on the glow. */
+.np-top .glass-btn:not(.is-solid) {
+  background: rgba(20, 16, 31, 0.82);
+  border-color: rgba(20, 16, 31, 0.9);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.np-top .glass-btn:not(.is-solid):hover {
+  background: rgba(20, 16, 31, 0.92);
+}
+
+.np-top .glass-btn[aria-pressed='true'] {
+  background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+/* ----- Gradient art card ----- */
+
+.np-card {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #190a2c;
+  box-shadow: 0 20px 50px rgba(139, 92, 246, 0.35);
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+/* Fine grain over the gradients for a premium, less "flat" look */
+.np-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.14;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Soft radial blobs (gradient falloff = the blur) that slowly drift. */
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.blob-orange {
+  width: 95%;
+  aspect-ratio: 1;
+  top: -28%;
+  left: -28%;
+  background: radial-gradient(circle, #ff7a1a 0%, rgba(255, 122, 26, 0.65) 28%, rgba(255, 122, 26, 0) 68%);
+  animation: drift-a 14s ease-in-out infinite alternate;
+}
+
+.blob-magenta {
+  width: 90%;
+  aspect-ratio: 1;
+  top: 16%;
+  left: 6%;
+  background: radial-gradient(circle, #ff2e93 0%, rgba(255, 46, 147, 0.6) 30%, rgba(255, 46, 147, 0) 68%);
+  animation: drift-b 17s ease-in-out infinite alternate;
+}
+
+.blob-purple {
+  width: 105%;
+  aspect-ratio: 1;
+  bottom: -38%;
+  right: -32%;
+  background: radial-gradient(circle, #7a2cff 0%, rgba(122, 44, 255, 0.65) 30%, rgba(122, 44, 255, 0) 68%);
+  animation: drift-c 19s ease-in-out infinite alternate;
+}
+
+.blob-gold {
+  width: 46%;
+  aspect-ratio: 1;
+  top: 26%;
+  left: -6%;
+  opacity: 0.85;
+  background: radial-gradient(circle, #ffc857 0%, rgba(255, 200, 87, 0.5) 35%, rgba(255, 200, 87, 0) 70%);
+  animation: drift-b 12s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes drift-a {
+  to {
+    transform: translate(10%, 8%) scale(1.08);
+  }
+}
+
+@keyframes drift-b {
+  to {
+    transform: translate(-8%, 6%) scale(1.1);
+  }
+}
+
+@keyframes drift-c {
+  to {
+    transform: translate(-10%, -8%) scale(1.06);
+  }
+}
+
+/* Visualizer area: the card minus the title strip, so bars never sit on the text. */
+.viz {
+  position: absolute;
+  inset: 0 0 78px 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+}
+
+.viz-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.viz-btn {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  color: #fff;
+  background: rgba(60, 18, 36, 0.42);
+  border: 1px solid rgba(255, 170, 170, 0.45);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+.np-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  pointer-events: none;
+  padding: 64px 22px 20px;
+  background: linear-gradient(to top, rgba(10, 4, 20, 0.94) 0%, rgba(10, 4, 20, 0.65) 48%, transparent 100%);
+}
+
+.np-fade h2 {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.np-fade p {
+  margin-top: 2px;
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Lyrics panel (the "L" button) */
+.lyrics {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 22px;
+  background: rgba(255, 255, 255, 0.62);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+.lyric {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: rgba(91, 85, 112, 0.55);
+  transform-origin: left center;
+  transition: color 0.4s, transform 0.4s var(--ease);
+}
+
+.lyric.is-active {
+  color: #14101f;
+  transform: scale(1.04);
+}
+
+/* ----- Waveform scrubber ----- */
+
+.wf-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wf-vol {
+  width: 36px;
+  height: 36px;
+}
+
+.wf-track {
+  --wf-played: url(#wf-played-grad); /* violet→pink gradient defined in the SVG */
+  position: relative;
+  flex: 1;
+  height: 56px;
+  cursor: pointer;
+  touch-action: none; /* lets touch-drag scrub instead of scrolling */
+  border-radius: 8px;
+}
+
+.wf-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wf-line {
+  fill: none;
+  stroke: #b8add8;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke; /* keeps the stroke 2px despite the stretched viewBox */
+}
+
+.wf-line.is-played {
+  stroke: var(--wf-played);
+}
+
+/* Glowing gradient ring that rides the line at the playhead. */
+.wf-thumb {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: linear-gradient(#14101f, #14101f) padding-box,
+    linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%) border-box;
+  color: #fff;
+  box-shadow: 0 0 14px 2px rgba(236, 72, 153, 0.55), 0 0 0 1px rgba(139, 92, 246, 0.4);
+  pointer-events: none;
+  transition: transform 0.15s var(--ease);
+}
+
+.is-scrubbing .wf-thumb {
+  transform: scale(1.25);
+}
+
+/* Aligns with the waveform: 36px button + 12px gap */
+.wf-times {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0 0 48px;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----- Bottom controls ----- */
+
+.np-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+}
+
+.np-side {
+  width: 52px;
+  height: 52px;
+  color: rgba(17, 17, 17, 0.7);
+}
+
+.np-side:hover {
+  color: #000;
+}
+
+.np-play-wrap {
+  position: relative;
+  width: 72px;
+  height: 72px;
+}
+
+.np-play-glow {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+  filter: blur(18px);
+  opacity: 0.35;
+  transition: opacity 0.3s;
+}
+
+.is-playing .np-play-glow {
+  animation: glow-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes glow-pulse {
+  50% {
+    opacity: 0.5;
+    transform: scale(1.12);
+  }
+}
+
+.np-play {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+  color: #fff;
+  box-shadow: 0 10px 28px rgba(139, 92, 246, 0.45), 0 0 24px rgba(236, 72, 153, 0.35);
+}
+
+/* Secondary actions (shuffle / like / repeat / queue) under the transport row. */
+.np-extras {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  margin-top: -2px;
+}
+
+.np-extra {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: rgba(20, 16, 31, 0.55);
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+
+.np-extra:hover {
+  color: #14101f;
+  background: rgba(139, 92, 246, 0.1);
+}
+
+.np-extra.is-on {
+  color: #8b5cf6;
+  background: rgba(139, 92, 246, 0.12);
+}
+
+/* ==========================================================================
+   Responsive + reduced motion
+   ========================================================================== */
+
+@media (max-width: 999px) {
+  .stage {
+    gap: 32px;
+  }
+}
+
+@media (max-width: 480px) {
+  .phone {
+    border-radius: 42px;
+    height: clamp(700px, calc(100dvh - 170px), 900px);
+  }
+
+  .seg-btn {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
